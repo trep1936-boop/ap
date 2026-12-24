@@ -858,7 +858,7 @@ async function controllaManutenzione() {
 }
 function entraManutenzione() {
   vai('manutenzione');
-  clearInterval(U.manutT); U.manutT = setInterval(() => { if (U.screen === 'manutenzione') render(); else clearInterval(U.manutT); }, 12000);
+  clearInterval(U.manutT); U.manutT = setInterval(() => { if (U.screen === 'manutenzione') verificaManutenzione(); else clearInterval(U.manutT); }, 30000);
 }
 function verificaManutenzione() { controllaManutenzione().then((on) => { if (on) entraManutenzione(); else if (U.screen === 'manutenzione') { clearInterval(U.manutT); if (S.cfg && S.onboarded) vai('home'); else { U.screen = null; avvio(); } } }); }
 function vInizio() {
@@ -1595,7 +1595,19 @@ function vTodo() {
 }
 const urgenti = () => visibili().filter((x) => !x.done && x.urg === 'alta').sort((a, b) => a.date.localeCompare(b.date));
 function testoDelega(f) { return `Ciao${f.chi ? ' ' + f.chi : ''}! Ti andrebbe di occuparti di questo: ${f.cosa || '…'}${f.entro ? ' entro il ' + lungo(f.entro) : ''}? Grazie mille!`; }
-const testoFinale = (f) => f.mio ? (f.testo || '') : testoDelega(f);
+function linkCal(f) {
+  if (!f || !f.cal || !okIso(f.entro) || !String(f.cosa || '').trim()) return '';
+  try {
+    const dati = JSON.stringify({ t: f.cosa.trim().slice(0, 140), d: f.entro, p: chiamata() || '' });
+    const by = new TextEncoder().encode(dati); let bin = ''; by.forEach((b) => { bin += String.fromCharCode(b); });
+    const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const u = new URL('cal.html', location.href); u.hash = ''; u.search = '';
+    return u.href + '#' + b64;
+  } catch (e) { return ''; }
+}
+const rigaCal = (f) => { const l = linkCal(f); return l ? '\n\n📅 Mettilo nel tuo calendario: ' + l : ''; };
+const testoFinale = (f) => (f.mio ? (f.testo || '') : testoDelega(f)) + rigaCal(f);
+const anteprimaCal = (f) => linkCal(f) ? '\n\n📅 Mettilo nel tuo calendario: [link]' : '';
 const numeroWa = (t) => { let n = String(t || '').replace(/[^\d+]/g, ''); if (n.startsWith('+')) n = n.slice(1); else if (n.startsWith('00')) n = n.slice(2); else if (/^3\d{8,9}$/.test(n)) n = '39' + n; return /^\d{8,15}$/.test(n) ? n : ''; };
 const mailOk = (m) => /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(String(m || '').trim());
 function linkDelega(f) {
@@ -1622,7 +1634,7 @@ async function daRubricaTelefono() {
   } catch (e) { toast('La rubrica del telefono non si è aperta: scrivi pure a mano.'); }
 }
 function vDel() {
-  const f = U.dForm || (U.dForm = { cosa: '', chi: '', tel: '', mail: '', entro: '', via: 'whatsapp', mio: false, testo: '' });
+  const f = U.dForm || (U.dForm = { cosa: '', chi: '', tel: '', mail: '', entro: '', via: 'whatsapp', mio: false, testo: '', cal: true });
   const R = (S.rubrica || []).filter((c) => f.via === 'whatsapp' ? c.tel : c.mail).slice(0, 8);
   const wa = f.via === 'whatsapp';
   return `<h2>Deleghe</h2>
@@ -1637,10 +1649,11 @@ function vDel() {
         ${wa ? `<label class="lbl">Numero<input class="in" enterkeyhint="done" id="d-tel" type="tel" inputmode="tel" value="${esc(f.tel)}" placeholder="Es. 333 123 4567" autocomplete="tel" maxlength="20"></label>`
              : `<label class="lbl">Email<input class="in" enterkeyhint="done" id="d-mail" type="email" inputmode="email" value="${esc(f.mail)}" placeholder="nome@esempio.it" autocomplete="email" maxlength="80"></label>`}</div>
       <label class="lbl">Entro quando?<input class="in" enterkeyhint="done" type="date" id="d-entro" value="${esc(f.entro)}"></label>
+      <label style="display:flex;align-items:flex-start;gap:10px;font-size:15px;font-weight:600;line-height:1.35"><input type="checkbox" id="d-cal" ${f.cal ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--acc);margin:0;flex:none">Aggiungi il link per metterlo nel suo calendario <span style="font-weight:500;color:var(--mute)">(serve la data qui sopra)</span></label>
       <span class="lbl">Il messaggio</span>
       <div class="seg"><button type="button" data-a="d-mio" data-k="no" aria-pressed="${!f.mio}">Lo scrive Brindo</button><button type="button" data-a="d-mio" data-k="si" aria-pressed="${!!f.mio}">Lo scrivo io</button></div>
-      ${f.mio ? `<textarea class="in" id="d-testo" rows="4" maxlength="1000" style="resize:vertical;min-height:96px;line-height:1.4" placeholder="Scrivi qui il tuo messaggio">${esc(f.testo)}</textarea>`
-              : `<p id="d-prev" style="margin:0;font-size:14px;background:#fff;border-radius:12px;padding:10px 12px;line-height:1.45">${esc(testoDelega(f))}</p>`}
+      ${f.mio ? `<textarea class="in" id="d-testo" rows="4" maxlength="1000" style="resize:vertical;min-height:96px;line-height:1.4" placeholder="Scrivi qui il tuo messaggio">${esc(f.testo)}</textarea><p class="note" id="d-calnota" style="text-align:left;margin:0">${linkCal(f) ? 'In fondo aggiungo io il link per il calendario.' : ''}</p>`
+              : `<p id="d-prev" style="margin:0;font-size:14px;background:#fff;border-radius:12px;padding:10px 12px;line-height:1.45;white-space:pre-line">${esc(testoDelega(f) + anteprimaCal(f))}</p>`}
       <a class="btn" id="d-link" href="${esc(linkDelega(f))}" target="_blank" rel="noopener noreferrer" data-a="dele-send">Apri ${wa ? 'WhatsApp' : 'la mail'} col messaggio pronto</a>
       <p class="note">${(wa ? numeroWa(f.tel) : mailOk(f.mail)) ? 'Si apre già la chat giusta: tu premi solo invio.' : 'Senza ' + (wa ? 'numero' : 'email') + ' scegli tu il contatto e premi invio.'} La delega resta qui in lista, e ${wa ? 'il numero' : 'l’email'} nei recenti.</p></form>`;
 }
@@ -2055,12 +2068,12 @@ document.addEventListener('submit', (e) => {
   }
 });
 function leggiForm() { const f = U.form; if (!f || !$('#t-title')) return; f.title = $('#t-title').value; f.date = $('#t-date').value; f.time = $('#t-time').value; f.remind = $('#t-remind').checked; f.ogni = $('#t-ogni').value; }
-function leggiDele() { const f = U.dForm; if (!f || !$('#d-cosa')) return; f.cosa = $('#d-cosa').value; f.chi = $('#d-chi').value; f.entro = $('#d-entro').value; if ($('#d-tel')) f.tel = $('#d-tel').value; if ($('#d-mail')) f.mail = $('#d-mail').value; if ($('#d-testo')) f.testo = $('#d-testo').value; }
+function leggiDele() { const f = U.dForm; if (!f || !$('#d-cosa')) return; f.cosa = $('#d-cosa').value; f.chi = $('#d-chi').value; f.entro = $('#d-entro').value; if ($('#d-tel')) f.tel = $('#d-tel').value; if ($('#d-mail')) f.mail = $('#d-mail').value; if ($('#d-testo')) f.testo = $('#d-testo').value; if ($('#d-cal')) f.cal = $('#d-cal').checked; }
 function leggiHab() { const f = U.hForm; if (!f || !$('#h-nome')) return; f.nome = $('#h-nome').value; f.ora = $('#h-ora').value; f.area = $('#h-area').value; f.domanda = $('#h-dom').value; }
 document.addEventListener('input', (e) => {
   if (e.target.id === 'q-time' && U.Q) U.Q.time = e.target.value;
   if (e.target.id === 'q-day' && U.Q) U.Q.day = e.target.value;
-  if (e.target.closest('[data-f=dele]')) { leggiDele(); const p = $('#d-prev'), l = $('#d-link'), n = $('[data-f=dele] .note'); if (p) p.textContent = testoDelega(U.dForm); if (l) l.setAttribute('href', linkDelega(U.dForm)); if (n && (e.target.id === 'd-tel' || e.target.id === 'd-mail')) { const wa = U.dForm.via === 'whatsapp'; n.textContent = ((wa ? numeroWa(U.dForm.tel) : mailOk(U.dForm.mail)) ? 'Si apre già la chat giusta: tu premi solo invio.' : 'Senza ' + (wa ? 'numero' : 'email') + ' scegli tu il contatto e premi invio.') + ' La delega resta qui in lista, e ' + (wa ? 'il numero' : 'l’email') + ' nei recenti.'; } }
+  if (e.target.closest('[data-f=dele]')) { leggiDele(); const cn = $('#d-calnota'); if (cn) cn.textContent = linkCal(U.dForm) ? 'In fondo aggiungo io il link per il calendario.' : ''; const p = $('#d-prev'), l = $('#d-link'), n = $('[data-f=dele] .note'); if (p) p.textContent = testoDelega(U.dForm) + anteprimaCal(U.dForm); if (l) l.setAttribute('href', linkDelega(U.dForm)); if (n && (e.target.id === 'd-tel' || e.target.id === 'd-mail')) { const wa = U.dForm.via === 'whatsapp'; n.textContent = ((wa ? numeroWa(U.dForm.tel) : mailOk(U.dForm.mail)) ? 'Si apre già la chat giusta: tu premi solo invio.' : 'Senza ' + (wa ? 'numero' : 'email') + ' scegli tu il contatto e premi invio.') + ' La delega resta qui in lista, e ' + (wa ? 'il numero' : 'l’email') + ' nei recenti.'; } }
 });
 
 /* ================= avvio ================= */

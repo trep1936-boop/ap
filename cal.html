@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Un promemoria per te</title>
+<style>
+  :root { --ink: #2A2F2C; --mute: #5E6661; --acc: #3F5A47; --line: #DCE3DE; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 18px; background: #EEF3EF; color: var(--ink); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .card { width: 100%; max-width: 420px; background: #fff; border-radius: 24px; padding: 26px 22px 22px; box-shadow: 0 10px 40px rgba(0, 0, 0, .08); display: flex; flex-direction: column; gap: 14px; text-align: center; }
+  .ico { width: 64px; height: 64px; margin: 0 auto; }
+  .kick { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+  h1 { margin: 0; font-size: 24px; line-height: 1.25; }
+  .quando { margin: 0; font-size: 17px; font-weight: 700; color: #9A3324; }
+  .nota { margin: 0; font-size: 14px; color: var(--mute); }
+  .btn { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 16px; border: none; background: var(--acc); color: #fff; font: inherit; font-weight: 800; font-size: 17px; text-decoration: none; cursor: pointer; }
+  .btn.ghost { background: #fff; color: var(--acc); box-shadow: inset 0 0 0 1.5px var(--line); font-size: 15px; min-height: 46px; }
+  .ok { margin: 0; font-size: 14px; font-weight: 700; color: var(--acc); display: none; }
+  .err h1 { font-size: 20px; }
+</style>
+</head>
+<body>
+<main class="card" id="c" aria-live="polite"></main>
+<script>
+(function () {
+  'use strict';
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var okIso = function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T12:00:00')); };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var icsTxt = function (s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); };
+  var c = document.getElementById('c');
+  var ICO = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="3" width="14" height="12" rx="2" fill="#fff" stroke="#3F5A47" stroke-width="1.2"/><rect x="1" y="3" width="14" height="4" rx="2" fill="#D9412B"/><rect x="1" y="5.5" width="14" height="1.5" fill="#D9412B"/><rect x="4" y="1" width="1.6" height="4" rx=".8" fill="#3F5A47"/><rect x="10.4" y="1" width="1.6" height="4" rx=".8" fill="#3F5A47"/><rect x="4" y="9" width="2" height="2" fill="#3F5A47"/><rect x="7" y="9" width="2" height="2" fill="#E9A83B"/><rect x="10" y="9" width="2" height="2" fill="#3F5A47"/></svg>';
+
+  function leggi() {
+    try {
+      var h = location.hash.replace(/^#/, ''); if (!h) return null;
+      var b = h.replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
+      var bin = atob(b), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var d = JSON.parse(new TextDecoder().decode(bytes));
+      var t = String(d.t || '').trim().slice(0, 140), giorno = String(d.d || ''), per = String(d.p || '').trim().slice(0, 40);
+      if (!t || !okIso(giorno)) return null;
+      return { t: t.charAt(0).toUpperCase() + t.slice(1), d: giorno, p: per };
+    } catch (e) { return null; }
+  }
+  function ics(x) {
+    var n = new Date(), stamp = n.getUTCFullYear() + pad(n.getUTCMonth() + 1) + pad(n.getUTCDate()) + 'T' + pad(n.getUTCHours()) + pad(n.getUTCMinutes()) + '00Z';
+    var g = x.d.replace(/-/g, ''), dopo = new Date(x.d + 'T12:00:00'); dopo.setDate(dopo.getDate() + 1);
+    var g2 = dopo.getFullYear() + pad(dopo.getMonth() + 1) + pad(dopo.getDate());
+    var titolo = x.t, desc = x.p ? 'Un favore per ' + x.p + '.' : 'Un favore da ricordare.';
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Promemoria//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+      'UID:' + Date.now() + '-' + Math.random().toString(36).slice(2) + '@promemoria', 'DTSTAMP:' + stamp,
+      'DTSTART;VALUE=DATE:' + g, 'DTEND;VALUE=DATE:' + g2, 'SUMMARY:' + icsTxt(titolo), 'DESCRIPTION:' + icsTxt(desc),
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsTxt(titolo), 'TRIGGER:-PT6H', 'END:VALARM',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsTxt(titolo), 'TRIGGER:PT9H', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n';
+  }
+  function google(x) {
+    var dopo = new Date(x.d + 'T12:00:00'); dopo.setDate(dopo.getDate() + 1);
+    var g2 = dopo.getFullYear() + pad(dopo.getMonth() + 1) + pad(dopo.getDate());
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(x.t) + '&dates=' + x.d.replace(/-/g, '') + '/' + g2 + '&details=' + encodeURIComponent(x.p ? 'Un favore per ' + x.p + '.' : 'Un favore da ricordare.');
+  }
+  var iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function aggiungi(x) {
+    var testo = ics(x);
+    if (iOS) { location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(testo); }
+    else {
+      var url = URL.createObjectURL(new Blob([testo], { type: 'text/calendar;charset=utf-8' }));
+      var a = document.createElement('a'); a.href = url; a.download = 'promemoria.ics'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    }
+    var ok = document.getElementById('ok'); if (ok) ok.style.display = 'block';
+  }
+  var x = leggi();
+  if (!x) {
+    c.className = 'card err';
+    c.innerHTML = ICO + '<h1>Questo link non è completo</h1><p class="nota">Chiedi a chi te l’ha mandato di rimandartelo.</p>';
+    return;
+  }
+  var quando = new Date(x.d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+  c.innerHTML = ICO + '<p class="kick">' + (x.p ? 'Un favore per ' + esc(x.p) : 'Un promemoria per te') + '</p>' +
+    '<h1>' + esc(x.t) + '</h1><p class="quando">Entro ' + esc(quando) + '</p>' +
+    '<button class="btn" id="add" type="button">Aggiungi al calendario</button>' +
+    '<p class="ok" id="ok">Fatto! Se il telefono te lo chiede, conferma con “Aggiungi”.</p>' +
+    '<a class="btn ghost" href="' + esc(google(x)) + '" target="_blank" rel="noopener noreferrer">Oppure con Google Calendar</a>' +
+    '<p class="nota">Ti avvisa la sera prima e la mattina del giorno.</p>';
+  document.getElementById('add').addEventListener('click', function () { aggiungi(x); });
+})();
+</script>
+</body>
+</html>
