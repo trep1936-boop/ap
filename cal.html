@@ -63,16 +63,8 @@
     return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(x.t) + '&dates=' + x.d.replace(/-/g, '') + '/' + g2 + '&details=' + encodeURIComponent(x.p ? 'Un favore per ' + x.p + '.' : 'Un favore da ricordare.');
   }
   var iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  function aggiungi(x) {
-    var testo = ics(x);
-    if (iOS) { location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(testo); }
-    else {
-      var url = URL.createObjectURL(new Blob([testo], { type: 'text/calendar;charset=utf-8' }));
-      var a = document.createElement('a'); a.href = url; a.download = 'promemoria.ics'; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-    }
-    var ok = document.getElementById('ok'); if (ok) ok.style.display = 'block';
-  }
+  var fileUrl = '';
+  function preparaFile(x) { fileUrl = URL.createObjectURL(new Blob([ics(x)], { type: 'text/calendar' })); return fileUrl; }
   var x = leggi();
   if (!x) {
     c.className = 'card err';
@@ -82,11 +74,14 @@
   var quando = new Date(x.d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
   c.innerHTML = ICO + '<p class="kick">' + (x.p ? 'Un favore per ' + esc(x.p) : 'Un promemoria per te') + '</p>' +
     '<h1>' + esc(x.t) + '</h1><p class="quando">Entro ' + esc(quando) + '</p>' +
-    '<button class="btn" id="add" type="button">Aggiungi al calendario</button>' +
-    '<p class="ok" id="ok">Fatto! Se il telefono te lo chiede, conferma con “Aggiungi”.</p>' +
+    '<a class="btn" id="add" href="#">Aggiungi al calendario</a>' +
+    '<p class="nota" id="aiuto">' + (iOS ? 'Si apre il calendario dell’iPhone: in alto a destra tocca “Aggiungi” (o “Aggiungi tutto”).' : 'Il telefono ti chiede con quale app aprirlo: scegli il calendario.') + '</p>' +
     '<a class="btn ghost" href="' + esc(google(x)) + '" target="_blank" rel="noopener noreferrer">Oppure con Google Calendar</a>' +
     '<p class="nota">Ti avvisa la sera prima e la mattina del giorno.</p>';
-  document.getElementById('add').addEventListener('click', function () { aggiungi(x); });
+  var add = document.getElementById('add');
+  add.href = preparaFile(x);
+  if (!iOS) add.setAttribute('download', 'promemoria.ics');
+  if (/FBAN|FBAV|Instagram|WhatsApp|Line\/|GSA\//.test(navigator.userAgent)) document.getElementById('aiuto').textContent = 'Se non si apre niente: tocca i tre puntini o la bussola e scegli “Apri in Safari”, poi riprova.';
 })();
 </script>
 </body>
